@@ -104,7 +104,7 @@ The `Quality Gates` workflow runs Ruff, Black, mypy, pytest, Bandit, pip-audit, 
 | `build-and-push.yml` | `Build and Push Multi-Arch Container` | Pushes to `main`, version tags, and manual runs |
 | `stranded-branch-report.yml` | `Stranded Branch Report` | Each Monday and manual runs |
 
-Each workflow calls a shared workflow of misthelper-devtools. Each pin names release v0.6.2 at commit `da02d4c6`. The `requirements-dev.txt` pin names the same commit. Change each pin and its release comment together, then run `devtools-pin-check`.
+Each workflow calls a shared workflow of misthelper-devtools. Each pin names release v0.6.5 at commit `00ba0e51`. The `requirements-dev.txt` pin names the same commit. Change each pin and its release comment together, then run `devtools-pin-check`.
 
 Branch protection on `main` requires the `gates / ...` checks of the `Quality Gates` workflow. The `CodeQL` workflow reports the `codeql / Analyze (python)` check and the `CodeQL` code scanning check. The owner adds these two checks to the required list after the first green CodeQL run on `main`. Do not change branch protection yourself.
 
