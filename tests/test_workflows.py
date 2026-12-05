@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # Repository root, from this test file.
 WORKFLOWS = ROOT / ".github" / "workflows"  # Folder of each GitHub workflow.
-DEVTOOLS_SHA = "da02d4c6a2163d1882f2ad25fce80b8ba38304d1"  # Commit of release v0.6.2.
+DEVTOOLS_SHA = "00ba0e51abd0d4b1f374205fe6bdbf3fa1e32c54"  # Commit of release v0.6.5.
 MAIN_SAFE_CANCEL_VALUE = "${{ github.ref != 'refs/heads/main' }}"  # False on main.
 MAIN_SAFE_CANCEL = f"cancel-in-progress: {MAIN_SAFE_CANCEL_VALUE}"  # Full line form.
 PIN_PATTERN = re.compile(  # Finds each Git pin of misthelper-devtools with its comment.
@@ -13,8 +13,8 @@ PIN_PATTERN = re.compile(  # Finds each Git pin of misthelper-devtools with its 
 )
 
 
-def test_every_devtools_pin_names_release_0_6_2() -> None:
-    """Each workflow and requirement pin names the v0.6.2 commit and comment."""
+def test_every_devtools_pin_names_release_0_6_5() -> None:
+    """Each workflow and requirement pin names the v0.6.5 commit and comment."""
     sources = sorted(WORKFLOWS.glob("*.yml")) + [  # Each file that can pin devtools.
         ROOT / "requirements-dev.txt"
     ]
@@ -22,7 +22,7 @@ def test_every_devtools_pin_names_release_0_6_2() -> None:
         pin for source in sources for pin in PIN_PATTERN.findall(source.read_text())
     ]
     assert len(pins) >= 6, pins  # Fails if the pattern stops matching the pins.
-    assert set(pins) == {(DEVTOOLS_SHA, "v0.6.2")}  # One commit and one release only.
+    assert set(pins) == {(DEVTOOLS_SHA, "v0.6.5")}  # One commit and one release only.
 
 
 def test_codeql_workflow_calls_the_shared_analysis() -> None:
@@ -37,7 +37,7 @@ def test_codeql_workflow_calls_the_shared_analysis() -> None:
         "      actions: read\n",
         "      contents: read\n",
         "      security-events: write\n",
-        f"reusable-codeql.yml@{DEVTOOLS_SHA} # v0.6.2\n",
+        f"reusable-codeql.yml@{DEVTOOLS_SHA} # v0.6.5\n",
         "      languages: '[\"python\"]'\n",
         "      config-file: ./.github/codeql/codeql-config.yml\n",
     ]:
