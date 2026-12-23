@@ -27,6 +27,81 @@ def data_worker():
     return instance
 
 
+@pytest.mark.parametrize("cache_is_fresh", [True, False])
+def test_incremental_refreshes_missing_insights(data_worker, cache_is_fresh):
+    gateway = {
+        "id": "gw",
+        "site_id": "site",
+        "ports": [
+            {"port_id": "wan0", "port_usage": "wan"},
+            {"port_id": "wan1", "usage": "wan"},
+            {"port_id": "lan0", "port_usage": "lan"},
+        ],
+    }
+    data_worker.incremental_refresh_enabled = True
+    data_worker.skip_enrichment = False
+    data_worker.check_and_use_cache = Mock(return_value=cache_is_fresh)
+    data_worker.cache.get_gateways.return_value = [gateway]
+    data_worker.cache.get_insights.side_effect = [
+        None,
+        {"timestamps": [10]},
+        {"timestamps": [10]},
+    ]
+    data_worker.mist._get_port_insights.return_value = {
+        "timestamps": [1],
+        "rx_bps": [8],
+        "tx_bps": [8],
+        "interval": 60,
+    }
+    data_worker.cache.get_worker_status.return_value = {
+        "status": "idle",
+        "details": {"status": "using_cache"},
+    }
+    data_worker._fetch_port_stats_incremental = Mock()
+
+    data_worker.do_incremental_refresh()
+
+    assert data_worker.mist._get_port_insights.call_count == 4
+    assert {
+        call.args[2] for call in data_worker.mist._get_port_insights.call_args_list
+    } == {"wan0"}
+    assert data_worker.cache.set_insights_by_resolution.call_count == 4
+    data_worker.cache.set_insights.assert_called_once()
+    if cache_is_fresh:
+        data_worker._fetch_port_stats_incremental.assert_not_called()
+    else:
+        data_worker._fetch_port_stats_incremental.assert_called_once_with([gateway])
+    assert data_worker.cache.set_worker_status.call_args.args[1]["insights_status"] == (
+        "available"
+    )
+
+
+def test_incremental_refresh_reports_disabled_insights(data_worker):
+    data_worker.incremental_refresh_enabled = True
+    data_worker.skip_enrichment = True
+    data_worker.check_and_use_cache = Mock(return_value=True)
+    data_worker.cache.get_gateways.return_value = [
+        {
+            "id": "gw",
+            "ports": [{"port_id": "wan0", "port_usage": "wan"}],
+        }
+    ]
+    data_worker.cache.get_worker_status.return_value = {
+        "status": "idle",
+        "details": {"status": "using_cache"},
+    }
+    data_worker._fetch_insights_parallel = Mock()
+
+    data_worker.do_incremental_refresh()
+
+    data_worker.cache.get_insights.assert_not_called()
+    data_worker._fetch_insights_parallel.assert_not_called()
+    assert (
+        data_worker.cache.set_worker_status.call_args.args[1]["insights_status"]
+        == "unavailable"
+    )
+
+
 def test_incremental_port_fetch_filters_wan_and_caches_each_successful_site(
     data_worker,
 ):

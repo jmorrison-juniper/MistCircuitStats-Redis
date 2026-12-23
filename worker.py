@@ -770,6 +770,9 @@ class DataWorker:
             # Check if we have valid cached data
             if self.check_and_use_cache():
                 logger.info("Cache is fresh, skipping refresh")
+                gateways = self.cache.get_gateways() or []
+                insight_status = self._refresh_missing_insights(gateways)
+                self._set_cached_insight_status(insight_status)
                 return
 
             # Get cached gateways
@@ -789,6 +792,7 @@ class DataWorker:
 
             # Quick refresh - just update port stats
             self._fetch_port_stats_incremental(gateways)
+            insight_status = self._refresh_missing_insights(gateways)
 
             # Update timestamp
             self.cache.set_last_update(time.time())
@@ -798,6 +802,7 @@ class DataWorker:
                     "mode": "incremental",
                     "last_run": datetime.now(UTC).isoformat(),
                     "gateways_count": len(gateways),
+                    "insights_status": insight_status,
                 },
             )
 
@@ -806,6 +811,62 @@ class DataWorker:
                 "Incremental refresh failed: %s, falling back to full refresh", e
             )
             self.fetch_and_cache_all()
+
+    def _gateways_missing_insights(self, gateways: list[dict]) -> list[dict]:
+        """Return gateways with WAN ports that lack cached traffic history."""
+        missing_gateways = []
+        for gateway in gateways:
+            gateway_id = gateway.get("id")
+            if not gateway_id:
+                continue
+
+            missing_ports = []
+            for port in gateway.get("ports", []):
+                port_usage = port.get("port_usage") or port.get("usage", "")
+                port_id = port.get("port_id")
+                if port_usage != "wan" or not port_id:
+                    continue
+                insights = self.cache.get_insights(gateway_id, port_id)
+                if not insights or not insights.get("timestamps"):
+                    missing_ports.append(port)
+
+            if missing_ports:
+                missing_gateways.append({**gateway, "ports": missing_ports})
+        return missing_gateways
+
+    def _refresh_missing_insights(self, gateways: list[dict]) -> str:
+        """Refresh absent WAN history and report when enrichment cannot provide it."""
+        if self.skip_enrichment:
+            logger.info(
+                "Traffic insight history is unavailable because enrichment is disabled"
+            )
+            return "unavailable"
+
+        missing_gateways = self._gateways_missing_insights(gateways)
+        if not missing_gateways:
+            return "available"
+
+        missing_ports = sum(len(gateway["ports"]) for gateway in missing_gateways)
+        logger.info(
+            "Refreshing missing insight history for %s WAN ports", missing_ports
+        )
+        self._fetch_insights_parallel(missing_gateways)
+        return (
+            "unavailable"
+            if self._gateways_missing_insights(missing_gateways)
+            else "available"
+        )
+
+    def _set_cached_insight_status(self, insight_status: str) -> None:
+        """Add insight availability to the current cached worker status."""
+        worker_status = self.cache.get_worker_status() or {}
+        details = worker_status.get("details")
+        if not isinstance(details, dict):
+            details = {}
+        self.cache.set_worker_status(
+            worker_status.get("status", "idle"),
+            {**details, "insights_status": insight_status},
+        )
 
     def _fetch_vpn_peers_parallel(self, gateways: list):
         """
