@@ -316,6 +316,8 @@ volumes:
 | `GET /api/token-status` | Worker/cache status |
 | `GET /api/gateway/<id>/port/<port>/traffic` | Port traffic time-series |
 
+The `GET /api/status` response includes `worker_status.details.insights_status` after an incremental refresh. The value is `available` or `unavailable`.
+
 ### Mist API Endpoints (used by worker)
 
 #### Authentication & Self
