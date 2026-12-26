@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: jmorrison-juniper/misthelper-devtools/.github/workflows/reusable-container-image.yml@00ba0e51abd0d4b1f374205fe6bdbf3fa1e32c54 # v0.6.5
+    uses: jmorrison-juniper/misthelper-devtools/.github/workflows/reusable-container-image.yml@788e15f225f875226ccc296e0132b5b04bb98332 # v0.6.6
     with:
       image-name: ${{ github.repository_owner }}/mistcircuitstats-redis
       tags: |
